@@ -1,0 +1,107 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080b16">
+<title>ZENVIX AI — All-in-One AI Platform</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b16;color:#f5f7ff;font-family:Arial,sans-serif}
+header{height:70px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #20263a;background:#0c1020}
+.brand{font-size:23px;font-weight:800;letter-spacing:1px}
+.brand span{color:#8b7cff}
+button{cursor:pointer;border:0;border-radius:10px;padding:11px 16px;background:#7665f5;color:white;font-weight:700}
+.layout{display:flex;min-height:calc(100vh - 70px)}
+aside{width:230px;padding:22px 14px;border-right:1px solid #20263a;background:#0c1020}
+.menu{padding:13px;margin:5px 0;border-radius:9px;color:#aeb6d0;cursor:pointer}
+.menu:hover,.menu.active{background:#242044;color:white}
+main{flex:1;padding:30px;max-width:1200px;margin:auto;width:100%}
+h1{font-size:34px;margin:5px 0 10px}
+.sub{color:#aab2ca;line-height:1.6}
+.hero{padding:30px;border:1px solid #37305f;border-radius:18px;background:linear-gradient(120deg,#211b49,#111a32);margin-bottom:28px}
+.hero h2{font-size:25px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:20px}
+.card{background:#111729;border:1px solid #252e48;border-radius:15px;padding:20px;min-height:145px;cursor:pointer;transition:.2s}
+.card:hover{transform:translateY(-3px);border-color:#8273ff}
+.symbol{font-size:27px;margin-bottom:15px}
+.card h3{margin:0 0 8px;font-size:17px}
+.card p{color:#aab2ca;font-size:13px;line-height:1.5}
+.section-title{margin-top:28px;font-size:21px}
+#notice{display:none;margin-top:20px;padding:16px;border:1px solid #51458c;background:#191638;border-radius:12px;color:#dcd7ff}
+footer{padding:25px;color:#78829e;text-align:center;font-size:12px}
+@media(max-width:700px){
+.layout{display:block}
+aside{width:100%;display:flex;overflow-x:auto;padding:8px}
+.menu{white-space:nowrap;margin:3px}
+main{padding:20px 15px}
+h1{font-size:27px}
+.hero{padding:22px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">ZENVIX <span>AI</span></div>
+  <button onclick="showNotice('Welcome to ZENVIX AI!')">Get Started</button>
+</header>
+
+<div class="layout">
+<aside>
+  <div class="menu active" onclick="showPage('Dashboard')">⌂ Dashboard</div>
+  <div class="menu" onclick="showPage('AI Chat')">✦ AI Chat</div>
+  <div class="menu" onclick="showPage('Image Generator')">▧ Image Generator</div>
+  <div class="menu" onclick="showPage('Video Generator')">▶ Video Generator</div>
+  <div class="menu" onclick="showPage('PDF Tools')">▤ PDF Tools</div>
+  <div class="menu" onclick="showPage('Presentation Maker')">▣ Presentation Maker</div>
+  <div class="menu" onclick="showPage('App Builder')">⌘ App Builder</div>
+  <div class="menu" onclick="showPage('Website Builder')">◎ Website Builder</div>
+  <div class="menu" onclick="showPage('ZENVIX LIVE')">◉ ZENVIX LIVE</div>
+  <div class="menu" onclick="showPage('Profile & Settings')">⚙ Settings</div>
+</aside>
+
+<main>
+  <div class="hero">
+    <h2 id="welcome">One Platform. Endless Possibilities.</h2>
+    <p class="sub">Welcome to ZENVIX AI — explore powerful AI tools in one place.</p>
+    <button onclick="showPage('AI Chat')">Explore AI Tools →</button>
+  </div>
+
+  <h1 id="pageTitle">Your AI Workspace</h1>
+  <p class="sub">Choose a tool and bring your ideas to life.</p>
+
+  <div class="grid">
+    <div class="card" onclick="showPage('AI Chat')"><div class="symbol">✦</div><h3>AI Chat</h3><p>Ask questions, brainstorm and explore ideas.</p></div>
+    <div class="card" onclick="showPage('Image Generator')"><div class="symbol">🎨</div><h3>Image Generator</h3><p>Turn creative ideas into images.</p></div>
+    <div class="card" onclick="showPage('Video Generator')"><div class="symbol">🎬</div><h3>Video Generator</h3><p>Explore AI-powered video creation.</p></div>
+    <div class="card" onclick="showPage('PDF Tools')"><div class="symbol">📄</div><h3>PDF Tools</h3><p>Work with your PDF documents.</p></div>
+    <div class="card" onclick="showPage('Presentation Maker')"><div class="symbol">📊</div><h3>Presentation Maker</h3><p>Create presentations for your ideas.</p></div>
+    <div class="card" onclick="showPage('App Builder')"><div class="symbol">📱</div><h3>App Builder</h3><p>Plan and create app projects.</p></div>
+    <div class="card" onclick="showPage('Website Builder')"><div class="symbol">🌐</div><h3>Website Builder</h3><p>Build your next website concept.</p></div>
+    <div class="card" onclick="showPage('ZENVIX LIVE')"><div class="symbol">🔴</div><h3>ZENVIX LIVE</h3><p>Discover live AI experiences.</p></div>
+  </div>
+
+  <div id="notice"></div>
+  <h2 class="section-title">Your creative journey starts here.</h2>
+  <p class="sub">More tools and features are coming to ZENVIX AI.</p>
+</main>
+</div>
+
+<footer>© 2026 ZENVIX AI. All rights reserved.</footer>
+
+<script>
+function showNotice(message){
+ const box=document.getElementById('notice');
+ box.style.display='block';
+ box.textContent=message;
+}
+function showPage(name){
+ document.getElementById('pageTitle').textContent=name;
+ document.getElementById('welcome').textContent=name+' — ZENVIX AI';
+ showNotice(name+' interface selected. AI services will be connected in a later setup step.');
+ document.querySelectorAll('.menu').forEach(item=>item.classList.remove('active'));
+}
+</script>
+</body>
+</html>
