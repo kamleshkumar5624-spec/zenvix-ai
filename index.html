@@ -170,6 +170,9 @@ header{
 .muted{color:var(--muted);font-size:13px;line-height:1.6}
 footer{text-align:center;color:#647c98;font-size:10px;padding:18px}
 .mobile-history{display:none}
+.voice-range{width:100%;accent-color:#39ff9b;margin:12px 0}
+.voice-preview{width:100%;margin:7px 0}
+.voice-status{font-size:12px;color:var(--green);line-height:1.6}
 
 /* LIGHT THEME */
 body[data-theme="light"]{
@@ -338,11 +341,43 @@ body[data-theme="light"] .hero p{color:#52677f}
 
 <div class="panel-card">
 <h3>Voice Assistant</h3>
+
 <div class="setting-row"><span>Voice Assistant</span><input type="checkbox" id="voiceEnabled" checked></div>
 <div class="setting-row"><span>Automatic Voice Replies</span><input type="checkbox" id="voiceReplies" checked></div>
 <div class="setting-row"><span>Wake Word Preference</span><input type="checkbox" id="wakeEnabled"></div>
+
 <label class="muted">Wake Word</label>
-<select class="field" id="wakeWord"><option>Hey ZENVIX</option><option>OK ZENVIX</option></select>
+<select class="field" id="wakeWord">
+<option>Hey ZENVIX</option>
+<option>OK ZENVIX</option>
+</select>
+
+<h3>Natural Voice Selection</h3>
+<p class="muted">Choose a voice and listen to a preview before selecting it.</p>
+
+<label class="muted">Available Voices (up to 12)</label>
+<select class="field" id="voiceSelect">
+<option value="">Auto Select</option>
+</select>
+
+<button class="action primary voice-preview" data-action="previewVoice">▶ Preview Selected Voice</button>
+<button class="action voice-preview" data-action="refreshVoices">↻ Refresh Voices</button>
+
+<p class="muted" id="voiceStatus">Loading device voices...</p>
+
+<div class="setting-row">
+<span>Speaking Speed</span>
+<strong id="rateValue">1.0x</strong>
+</div>
+<input class="voice-range" type="range" id="voiceRate" min="0.7" max="1.3" step="0.1" value="1">
+
+<div class="setting-row">
+<span>Voice Pitch</span>
+<strong id="pitchValue">1.0</strong>
+</div>
+<input class="voice-range" type="range" id="voicePitch" min="0.7" max="1.4" step="0.1" value="1">
+
+<p class="muted">Voice availability and sound quality depend on your device and installed speech services. Male/Female labels are not provided reliably by every browser.</p>
 <p class="muted">Always-on wake word needs native Android support.</p>
 </div>
 
@@ -355,7 +390,7 @@ body[data-theme="light"] .hero p{color:#52677f}
 <option value="dark">Dark Mode</option>
 </select></div>
 <div class="setting-row"><span>ZENVIX Watermark</span><input type="checkbox" id="watermark"></div>
-<label class="muted">Language</label>
+<label class="muted">Microphone Input Language</label>
 <select class="field" id="language">
 <option>English</option><option>Hindi</option><option>Spanish</option><option>French</option>
 </select>
@@ -371,9 +406,32 @@ body[data-theme="light"] .hero p{color:#52677f}
 <div class="panel-card">Active Plans<h2>—</h2></div><div class="panel-card">Monthly Revenue<h2>—</h2></div>
 </div></div>
 <div class="panel-card"><h3>Subscription Price Controls</h3><label class="muted">Monthly Price</label><input class="field" type="number" placeholder="Monthly price"><label class="muted">Yearly Price</label><input class="field" type="number" placeholder="Yearly price"><button class="action" disabled>Backend Required</button></div>
-<div class="panel-card"><h3>Discount Manager</h3><label class="muted">Discount Percentage</label><select class="field"><option>10%</option><option>20%</option><option>30%</option><option>40%</option><option>50%</option><option>60%</option><option>70%</option><option>80%</option><option>90%</option></select><input class="field" placeholder="Promo code"><select class="field"><option>Monthly</option><option>Yearly</option><option>Both Plans</option></select><input class="field" type="date"><button class="action" disabled>Backend Required</button></div>
-<div class="panel-card"><h3>Security</h3><p class="muted">Private owner data requires server-side authentication and authorization. This preview is not a security system.</p></div>
-</div></section>
+
+<div class="panel-card">
+<h3>Discount Manager</h3>
+<label class="muted">Discount Percentage</label>
+<select class="field">
+<option>10%</option><option>20%</option><option>30%</option>
+<option>40%</option><option>50%</option><option>60%</option>
+<option>70%</option><option>80%</option><option>90%</option>
+</select>
+<input class="field" placeholder="Promo code">
+<select class="field">
+<option>Monthly</option><option>Yearly</option><option>Both Plans</option>
+</select>
+<input class="field" type="date">
+<button class="action" disabled>Backend Required</button>
+</div>
+
+<div class="panel-card">
+<h3>Security</h3>
+<p class="muted">
+Private owner data requires server-side authentication and authorization.
+This preview is not a security system.
+</p>
+</div>
+</div>
+</section>
 
 <script>
 (function(){
@@ -382,574 +440,700 @@ body[data-theme="light"] .hero p{color:#52677f}
 const API_URL="https://zenvix-ai-api.kamleshkumar80816990.workers.dev/api/chat";
 const HISTORY_KEY="zenvixChatHistoryV1";
 const ACTIVE_KEY="zenvixActiveChatV1";
+const SETTINGS_KEY="zenvixSettings";
+
 const $=id=>document.getElementById(id);
 const overlay=$("overlay");
 const drawerContent=$("drawerContent");
+
 let chats=[],activeId=null;
 let recognition=null,isListening=false;
+let availableVoices=[];
 
 const tools=[
- ["🖼️","Attach Image","attachImage"],
- ["🎥","Attach Video","attachVideo"],
- ["📎","Attach File","attachFile"],
- ["🎨","Image Tools","image"],
- ["📊","Presentation Maker","presentation"],
- ["📝","Document Maker","document"],
- ["🎬","Video Editor","video"]
- ];
+["🖼️","Attach Image","attachImage"],
+["🎥","Attach Video","attachVideo"],
+["📎","Attach File","attachFile"],
+["🎨","Image Tools","image"],
+["📊","Presentation Maker","presentation"],
+["📝","Document Maker","document"],
+["🎬","Video Editor","video"]
+];
 
 const menu=[
- ["💎","Subscription","subscription"],
- ["🌐","Website Builder","website"],
- ["📱","App Builder","appbuilder"],
- ["📄","PDF Tools","pdf"],
- ["📊","Presentation Maker","presentation"],
- ["🎨","Image Tools","image"],
- ["🎬","Video Editor","video"],
- ["🔴","ZENVIX LIVE","live"],
- ["👤","My Profile","profile"],
- ["⚙️","Settings","settings"],
- ["👑","Owner Panel","owner"]
+["💎","Subscription","subscription"],
+["🌐","Website Builder","website"],
+["📱","App Builder","appbuilder"],
+["📄","PDF Tools","pdf"],
+["📊","Presentation Maker","presentation"],
+["🎨","Image Tools","image"],
+["🎬","Video Editor","video"],
+["🔴","ZENVIX LIVE","live"],
+["👤","My Profile","profile"],
+["⚙️","Settings","settings"],
+["👑","Owner Panel","owner"]
 ];
 
 function saveHistory(){
- try{
-  localStorage.setItem(HISTORY_KEY,JSON.stringify(chats));
-  localStorage.setItem(ACTIVE_KEY,activeId||"");
- }catch(e){console.warn(e)}
+try{
+localStorage.setItem(HISTORY_KEY,JSON.stringify(chats));
+localStorage.setItem(ACTIVE_KEY,activeId||"");
+}catch(e){console.warn(e)}
 }
 
-function currentChat(){return chats.find(c=>c.id===activeId)}
+function currentChat(){
+return chats.find(c=>c.id===activeId);
+}
 
 function loadHistory(){
- try{chats=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]")}catch(e){chats=[]}
- if(!Array.isArray(chats))chats=[];
- activeId=localStorage.getItem(ACTIVE_KEY);
- if(!chats.length){createChat(false);return}
- if(!chats.some(c=>c.id===activeId))activeId=chats[0].id;
- renderChat();
+try{
+chats=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");
+}catch(e){chats=[]}
+
+if(!Array.isArray(chats))chats=[];
+
+activeId=localStorage.getItem(ACTIVE_KEY);
+
+if(!chats.length){
+createChat(false);
+return;
+}
+
+if(!chats.some(c=>c.id===activeId))activeId=chats[0].id;
+
+renderChat();
 }
 
 function createChat(shouldSave=true){
- if("speechSynthesis" in window)window.speechSynthesis.cancel();
- const chat={
-  id:String(Date.now())+"-"+Math.random().toString(36).slice(2,7),
-  title:"New Chat",
-  messages:[]
- };
- chats.unshift(chat);
- activeId=chat.id;
- if(shouldSave)saveHistory();
- renderChat();
- closeSidebar();
- closeDrawer();
- closePanels();
- $("prompt").focus();
+if("speechSynthesis"in window)speechSynthesis.cancel();
+
+const chat={
+id:String(Date.now())+"-"+Math.random().toString(36).slice(2,7),
+title:"New Chat",
+messages:[]
+};
+
+chats.unshift(chat);
+activeId=chat.id;
+
+if(shouldSave)saveHistory();
+
+renderChat();
+closeSidebar();
+closeDrawer();
+closePanels();
+$("prompt").focus();
 }
 
 function openChat(id){
- if(!chats.some(c=>c.id===id))return;
- if("speechSynthesis" in window)window.speechSynthesis.cancel();
- activeId=id;
- saveHistory();
- renderChat();
- closeSidebar();
+if(!chats.some(c=>c.id===id))return;
+
+if("speechSynthesis"in window)speechSynthesis.cancel();
+
+activeId=id;
+saveHistory();
+renderChat();
+closeSidebar();
 }
 
 function renderHistory(){
- const list=$("historyList");
- list.replaceChildren();
+const list=$("historyList");
+list.replaceChildren();
 
- chats.forEach(chat=>{
-  const b=document.createElement("button");
-  b.className="history-item"+(chat.id===activeId?" active":"");
-  b.textContent=chat.title||"New Chat";
-  b.title=chat.title||"New Chat";
-  b.addEventListener("click",()=>openChat(chat.id));
-  list.appendChild(b);
- });
+chats.forEach(chat=>{
+const b=document.createElement("button");
+b.className="history-item"+(chat.id===activeId?" active":"");
+b.textContent=chat.title||"New Chat";
+b.title=chat.title||"New Chat";
+b.addEventListener("click",()=>openChat(chat.id));
+list.appendChild(b);
+});
 }
 
 function renderChat(){
- const chat=currentChat();
- if(!chat)return;
+const chat=currentChat();
+if(!chat)return;
 
- const messages=$("messages");
- messages.replaceChildren();
- $("chat").classList.toggle("started",chat.messages.length>0);
+const messages=$("messages");
+messages.replaceChildren();
 
- chat.messages.forEach(m=>{
-  const d=document.createElement("div");
-  d.className="message "+(m.role==="user"?"user":"bot");
-  d.textContent=m.text;
-  messages.appendChild(d);
- });
+$("chat").classList.toggle("started",chat.messages.length>0);
 
- renderHistory();
- messages.scrollTop=messages.scrollHeight;
+chat.messages.forEach(m=>{
+const d=document.createElement("div");
+d.className="message "+(m.role==="user"?"user":"bot");
+d.textContent=m.text;
+messages.appendChild(d);
+});
+
+renderHistory();
+messages.scrollTop=messages.scrollHeight;
 }
 
 function closeSidebar(){
- $("sidebar").classList.remove("open");
+$("sidebar").classList.remove("open");
 }
 
 function closeDrawer(){
- overlay.classList.remove("show");
+overlay.classList.remove("show");
 }
 
 function closePanels(){
- document.querySelectorAll(".panel").forEach(p=>p.classList.remove("show"));
+document.querySelectorAll(".panel").forEach(p=>p.classList.remove("show"));
 }
 
 function openPanel(id){
- closeDrawer();
- closeSidebar();
- closePanels();
- const panel=$(id);
- if(panel)panel.classList.add("show");
+closeDrawer();
+closeSidebar();
+closePanels();
+
+const panel=$(id);
+if(panel)panel.classList.add("show");
 }
 
 function showDrawer(type){
- drawerContent.replaceChildren();
- $("drawerTitle").textContent=type==="plus"?"CREATE & ATTACH":"ZENVIX MENU";
+drawerContent.replaceChildren();
 
- (type==="plus"?tools:menu).forEach(item=>{
-  const b=document.createElement("button");
-  b.className="menu-item";
+$("drawerTitle").textContent=
+type==="plus"?"CREATE & ATTACH":"ZENVIX MENU";
 
-  const icon=document.createElement("span");
-  icon.textContent=item[0];
+(type==="plus"?tools:menu).forEach(item=>{
+const b=document.createElement("button");
+b.className="menu-item";
 
-  const label=document.createElement("b");
-  label.textContent=item[1];
+const icon=document.createElement("span");
+icon.textContent=item[0];
 
-  b.append(icon,label);
-  b.addEventListener("click",()=>handleAction(item[2]));
-  drawerContent.appendChild(b);
- });
+const label=document.createElement("b");
+label.textContent=item[1];
 
- overlay.classList.add("show");
+b.append(icon,label);
+b.addEventListener("click",()=>handleAction(item[2]));
+
+drawerContent.appendChild(b);
+});
+
+overlay.classList.add("show");
 }
 
-/* AUTOMATIC VOICE REPLIES */
+/* VOICE SYSTEM */
 
-function speakReply(text){
- if(!$("voiceEnabled").checked||!$("voiceReplies").checked)return;
- if(!("speechSynthesis" in window))return;
-
- window.speechSynthesis.cancel();
-
- const utterance=new SpeechSynthesisUtterance(text);
- const language=$("language").value;
-
- utterance.lang=language==="Hindi"?"hi-IN":
-  language==="Spanish"?"es-ES":
-  language==="French"?"fr-FR":"en-US";
-
- utterance.rate=1;
- utterance.pitch=1;
- window.speechSynthesis.speak(utterance);
+function getVoiceList(){
+if(!("speechSynthesis"in window))return [];
+return speechSynthesis.getVoices()||[];
 }
 
-/* MICROPHONE INPUT */
+function fillVoiceOptions(){
+const select=$("voiceSelect");
+if(!select)return;
+
+const previous=select.value;
+availableVoices=getVoiceList();
+
+select.replaceChildren();
+
+const auto=document.createElement("option");
+auto.value="";
+auto.textContent="Auto Select";
+select.appendChild(auto);
+
+let list=[...availableVoices];
+
+list.sort((a,b)=>{
+const rank=v=>{
+const l=(v.lang||"").toLowerCase();
+return l.startsWith("hi")?0:l.startsWith("en")?1:2;
+};
+return rank(a)-rank(b);
+});
+
+list=list.slice(0,12);
+
+list.forEach((v,index)=>{
+const o=document.createElement("option");
+o.value=String(availableVoices.indexOf(v));
+o.textContent=(v.name||"Voice "+(index+1))+
+" — "+(v.lang||"Language unknown")+
+(v.default?" (Default)":"");
+select.appendChild(o);
+});
+
+if([...select.options].some(o=>o.value===previous)){
+select.value=previous;
+}else{
+const saved=loadSavedVoice();
+if(saved&&[...select.options].some(o=>o.value===saved)){
+select.value=saved;
+}
+}
+
+$("voiceStatus").textContent=list.length
+?list.length+" voices shown from those available on this device. Try Preview to compare sound."
+:"No speech voices detected yet. Tap Refresh Voices, or check Android text-to-speech settings.";
+}
+
+function loadSavedVoice(){
+try{
+return JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}").voiceSelect||"";
+}catch(e){
+return "";
+}
+}
+
+function detectSpeechLanguage(text){
+if(/[\u0900-\u097F]/.test(text))return "hi-IN";
+if(/[¿¡ñáéíóúü]/i.test(text))return "es-ES";
+if(/[àâçéèêëîïôûùüÿœ]/i.test(text))return "fr-FR";
+return "en-US";
+}
+
+function chooseVoice(lang){
+const selected=$("voiceSelect").value;
+const all=availableVoices.length?availableVoices:getVoiceList();
+const target=lang.toLowerCase().split("-")[0];
+
+if(selected!==""&&all[Number(selected)]){
+const chosen=all[Number(selected)];
+
+if((chosen.lang||"").toLowerCase().startsWith(target)){
+return chosen;
+}
+}
+
+return all.find(v=>(v.lang||"").toLowerCase().startsWith(target))
+||all.find(v=>(v.lang||"").toLowerCase().startsWith("en"))
+||all[0]
+||null;
+}
+
+function speakReply(text,preview=false){
+if(!preview&&(!$("voiceEnabled").checked||!$("voiceReplies").checked))return;
+
+if(!("speechSynthesis"in window)){
+if(preview)alert("Speech output is not supported in this browser.");
+return;
+}
+
+speechSynthesis.cancel();
+
+const lang=detectSpeechLanguage(text);
+const u=new SpeechSynthesisUtterance(text);
+
+u.lang=lang;
+u.rate=Number($("voiceRate").value||1);
+u.pitch=Number($("voicePitch").value||1);
+
+const voice=chooseVoice(lang);
+
+if(voice){
+u.voice=voice;
+u.lang=voice.lang||lang;
+}
+
+u.onstart=()=>{
+if(preview)$("voiceStatus").textContent="Playing voice preview…";
+};
+
+u.onend=()=>{
+if(preview)$("voiceStatus").textContent="Preview finished. Select another voice to compare.";
+};
+
+u.onerror=()=>{
+if(preview)$("voiceStatus").textContent="Could not play this voice. Try another available voice.";
+};
+
+speechSynthesis.speak(u);
+}
+
+function previewVoice(){
+const sample=
+"नमस्ते! मैं ZENVIX AI हूँ। मैं आपकी मदद करने के लिए तैयार हूँ। Hello! I am ZENVIX AI. How can I help you today?";
+
+speakReply(sample,true);
+}
+
+/* MICROPHONE */
 
 function startMicrophone(){
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
- if(!SpeechRecognition){
-  alert("Voice typing is not supported in this browser. Please try Chrome.");
-  return;
- }
+if(!SR){
+alert("Voice typing is not supported in this browser. Please try Chrome.");
+return;
+}
 
- if(isListening){
-  if(recognition)recognition.stop();
-  return;
- }
+if(isListening){
+if(recognition)recognition.stop();
+return;
+}
 
- recognition=new SpeechRecognition();
- recognition.continuous=false;
- recognition.interimResults=false;
+recognition=new SR();
+recognition.continuous=false;
+recognition.interimResults=false;
 
- const language=$("language").value;
- recognition.lang=language==="Hindi"?"hi-IN":
-  language==="Spanish"?"es-ES":
-  language==="French"?"fr-FR":"en-US";
+const l=$("language").value;
 
- recognition.onstart=()=>{
-  isListening=true;
-  $("micButton").classList.add("listening");
-  $("chatStatus").textContent="● LISTENING...";
- };
+recognition.lang=
+l==="Hindi"?"hi-IN":
+l==="Spanish"?"es-ES":
+l==="French"?"fr-FR":"en-US";
 
- recognition.onresult=event=>{
-  const transcript=event.results[0][0].transcript;
-  $("prompt").value=($("prompt").value+" "+transcript).trim();
-  $("prompt").focus();
- };
+recognition.onstart=()=>{
+isListening=true;
+$("micButton").classList.add("listening");
+$("chatStatus").textContent="● LISTENING...";
+};
 
- recognition.onerror=event=>{
-  console.warn("Microphone error:",event.error);
-  $("chatStatus").textContent="● MIC ERROR";
- };
+recognition.onresult=e=>{
+$("prompt").value=
+($("prompt").value+" "+e.results[0][0].transcript).trim();
+$("prompt").focus();
+};
 
- recognition.onend=()=>{
-  isListening=false;
-  $("micButton").classList.remove("listening");
-  if($("chatStatus").textContent==="● LISTENING..."){
-   $("chatStatus").textContent="● READY";
-  }
- };
+recognition.onerror=e=>{
+console.warn("Microphone error:",e.error);
+$("chatStatus").textContent="● MIC ERROR";
+};
 
- try{
-  recognition.start();
- }catch(e){
-  isListening=false;
-  $("micButton").classList.remove("listening");
-  alert("Microphone could not start. Please try again.");
- }
+recognition.onend=()=>{
+isListening=false;
+$("micButton").classList.remove("listening");
+
+if($("chatStatus").textContent==="● LISTENING..."){
+$("chatStatus").textContent="● READY";
+}
+};
+
+try{
+recognition.start();
+}catch(e){
+isListening=false;
+$("micButton").classList.remove("listening");
+alert("Microphone could not start. Please try again.");
+}
 }
 
 function addMessage(role,text){
- const chat=currentChat();
- if(!chat)return;
+const c=currentChat();
+if(!c)return;
 
- chat.messages.push({role,text});
- saveHistory();
- renderChat();
+c.messages.push({role,text});
+saveHistory();
+renderChat();
 }
+
+/* SEND MESSAGE */
 
 async function sendMessage(){
- const input=$("prompt");
- const button=document.querySelector(".send");
- const status=$("chatStatus");
- const value=input.value.trim();
+const input=$("prompt");
+const button=document.querySelector(".send");
+const status=$("chatStatus");
+const value=input.value.trim();
 
- if(!value||button.disabled)return;
+if(!value||button.disabled)return;
 
- if(isListening&&recognition)recognition.stop();
+if(isListening&&recognition)recognition.stop();
 
- let chat=currentChat();
- if(!chat){
-  createChat();
-  chat=currentChat();
- }
+let c=currentChat();
 
- const chatId=chat.id;
- chat.messages.push({role:"user",text:value});
-
- if(chat.messages.length===1){
-  chat.title=value.slice(0,38);
- }
-
- input.value="";
- chat.messages.push({role:"assistant",text:"ZENVIX AI is thinking..."});
-
- saveHistory();
- renderChat();
-
- button.disabled=true;
- status.textContent="● THINKING...";
-
- try{
-  const response=await fetch(API_URL,{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({message:value})
-  });
-
-  const raw=await response.text();
-  let data;
-
-  try{data=JSON.parse(raw)}catch(e){data=raw}
-
-  if(!response.ok){
-   throw new Error(typeof data==="string"?data:
-    (data.error||data.message||"HTTP "+response.status));
-  }
-
-  let reply="";
-
-  if(typeof data==="string")reply=data;
-  else if(data&&typeof data==="object"){
-   reply=data.reply||data.response||data.text||data.message||data.answer||"";
-  }
-
-  if(!reply)throw new Error("No reply received from server.");
-
-  const target=chats.find(c=>c.id===chatId);
-
-  if(target&&target.messages.length){
-   target.messages[target.messages.length-1].text=reply;
-  }
-
-  status.textContent="● ONLINE";
-
-  saveHistory();
-  renderChat();
-
-  /* Speak only the actual AI reply */
-  speakReply(reply);
-
- }catch(error){
-  const target=chats.find(c=>c.id===chatId);
-
-  if(target&&target.messages.length){
-   target.messages[target.messages.length-1].text=
-    "Connection problem: "+(error.message||"Please try again.");
-  }
-
-  status.textContent="● CONNECTION ERROR";
-
- }finally{
-  saveHistory();
-  renderChat();
-  button.disabled=false;
-  input.focus();
- }
+if(!c){
+createChat();
+c=currentChat();
 }
 
-/* LIGHT AND DARK THEME */
+const chatId=c.id;
+
+c.messages.push({role:"user",text:value});
+
+if(c.messages.length===1)c.title=value.slice(0,38);
+
+input.value="";
+c.messages.push({
+role:"assistant",
+text:"ZENVIX AI is thinking..."
+});
+
+saveHistory();
+renderChat();
+
+button.disabled=true;
+status.textContent="● THINKING...";
+
+try{
+const languageInstruction=
+"IMPORTANT RESPONSE LANGUAGE RULE: Reply in the same language as the user. If the user writes Hindi or Hinglish, write your answer in natural, easy-to-understand Hindi using Devanagari script, not Romanized Hindi. Keep common technical product names in English when useful. If the user writes English, reply in English. Do not translate the user's question unless asked.\n\nUSER MESSAGE:\n";
+
+const response=await fetch(API_URL,{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({message:languageInstruction+value})
+});
+
+const raw=await response.text();
+let data;
+
+try{
+data=JSON.parse(raw);
+}catch(e){
+data=raw;
+}
+
+if(!response.ok){
+throw new Error(typeof data==="string"
+?data
+:(data.error||data.message||"HTTP "+response.status));
+}
+
+let reply="";
+
+if(typeof data==="string")reply=data;
+else if(data&&typeof data==="object"){
+reply=data.reply||data.response||data.text||data.message||data.answer||"";
+}
+
+if(!reply)throw new Error("No reply received from server.");
+
+const target=chats.find(x=>x.id===chatId);
+
+if(target&&target.messages.length){
+target.messages[target.messages.length-1].text=reply;
+}
+
+status.textContent="● ONLINE";
+
+saveHistory();
+renderChat();
+speakReply(reply);
+
+}catch(error){
+const target=chats.find(x=>x.id===chatId);
+
+if(target&&target.messages.length){
+target.messages[target.messages.length-1].text=
+"Connection problem: "+(error.message||"Please try again.");
+}
+
+status.textContent="● CONNECTION ERROR";
+
+}finally{
+saveHistory();
+renderChat();
+button.disabled=false;
+input.focus();
+}
+}
+
+/* THEME AND SETTINGS */
 
 function applyTheme(){
- const mode=$("themeMode").value;
+const mode=$("themeMode").value;
 
- if(mode==="light"||mode==="dark"){
-  document.body.dataset.theme=mode;
- }else{
-  const isLight=window.matchMedia&&
-   window.matchMedia("(prefers-color-scheme: light)").matches;
-
-  document.body.dataset.theme=isLight?"light":"dark";
- }
+if(mode==="light"||mode==="dark"){
+document.body.dataset.theme=mode;
+}else{
+document.body.dataset.theme=
+window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches
+?"light":"dark";
+}
 }
 
 function saveSettings(){
- const ids=[
-  "voiceEnabled","voiceReplies","wakeEnabled",
-  "wakeWord","watermark","language","themeMode"
- ];
+const ids=[
+"voiceEnabled","voiceReplies","wakeEnabled",
+"wakeWord","watermark","language","themeMode",
+"voiceSelect","voiceRate","voicePitch"
+];
 
- const data={};
+const data={};
 
- ids.forEach(id=>{
-  const el=$(id);
-  data[id]=el.type==="checkbox"?el.checked:el.value;
- });
+ids.forEach(id=>{
+const e=$(id);
+data[id]=e.type==="checkbox"?e.checked:e.value;
+});
 
- try{
-  localStorage.setItem("zenvixSettings",JSON.stringify(data));
-  applyTheme();
-  alert("Settings saved on this device.");
- }catch(e){
-  alert("Could not save settings.");
- }
+try{
+localStorage.setItem(SETTINGS_KEY,JSON.stringify(data));
+applyTheme();
+alert("Settings saved on this device.");
+}catch(e){
+alert("Could not save settings.");
+}
 }
 
 function loadSettings(){
- try{
-  const data=JSON.parse(localStorage.getItem("zenvixSettings")||"{}");
+try{
+const data=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}");
 
-  Object.keys(data).forEach(id=>{
-   const el=$(id);
-   if(!el)return;
+Object.keys(data).forEach(id=>{
+const e=$(id);
+if(!e)return;
 
-   if(el.type==="checkbox")el.checked=data[id];
-   else el.value=data[id];
-  });
- }catch(e){}
+if(e.type==="checkbox")e.checked=data[id];
+else e.value=data[id];
+});
+}catch(e){}
 
- applyTheme();
+$("rateValue").textContent=Number($("voiceRate").value).toFixed(2)+"×";
+$("pitchValue").textContent=Number($("voicePitch").value).toFixed(2);
+
+applyTheme();
 }
-
-/* UPDATE AUTO THEME WHEN SYSTEM THEME CHANGES */
 
 if(window.matchMedia){
- const themeQuery=window.matchMedia("(prefers-color-scheme: dark)");
- const updateSystemTheme=()=>{
-  if($("themeMode").value==="auto")applyTheme();
- };
+const mq=window.matchMedia("(prefers-color-scheme: dark)");
 
- if(themeQuery.addEventListener){
-  themeQuery.addEventListener("change",updateSystemTheme);
- }else if(themeQuery.addListener){
-  themeQuery.addListener(updateSystemTheme);
- }
+const update=()=>{
+if($("themeMode").value==="auto")applyTheme();
+};
+
+if(mq.addEventListener)mq.addEventListener("change",update);
+else if(mq.addListener)mq.addListener(update);
 }
 
+/* DOCUMENT DOWNLOAD */
+
 function downloadTxt(){
- const content=$("docText").value;
+const content=$("docText").value;
 
- if(!content.trim()){
-  alert("Please enter document content first.");
-  return;
- }
+if(!content.trim()){
+alert("Please enter document content first.");
+return;
+}
 
- const title=$("docTitle").value.trim()||"ZENVIX Document";
- const blob=new Blob([title+"\n\n"+content],{type:"text/plain"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
+const title=$("docTitle").value.trim()||"ZENVIX Document";
+const blob=new Blob([title+"\n\n"+content],{type:"text/plain"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
 
- a.href=url;
- a.download=title.replace(/[^a-z0-9-_]/gi,"_")+".txt";
+a.href=url;
+a.download=title.replace(/[^a-z0-9-_]/gi,"_")+".txt";
 
- document.body.appendChild(a);
- a.click();
- a.remove();
- URL.revokeObjectURL(url);
+document.body.appendChild(a);
+a.click();
+a.remove();
+
+URL.revokeObjectURL(url);
 }
 
 function pickFile(accept){
- const input=document.createElement("input");
- input.type="file";
- input.accept=accept;
+const i=document.createElement("input");
+i.type="file";
+i.accept=accept;
 
- input.addEventListener("change",()=>{
-  if(input.files&&input.files[0]){
-   addMessage("assistant",
-    "Selected file: "+input.files[0].name+
-    ". File processing will be added later.");
-  }
- });
+i.addEventListener("change",()=>{
+if(i.files&&i.files[0]){
+addMessage("assistant",
+"Selected file: "+i.files[0].name+
+". File processing will be added later.");
+}
+});
 
- input.click();
+i.click();
 }
 
-function handleAction(action){
- switch(action){
+/* MENU ACTIONS */
 
-  case "newChat":
-   createChat();
-   break;
+function handleAction(a){
+switch(a){
 
-  case "toggleSidebar":
-   $("sidebar").classList.toggle("open");
-   break;
+case "newChat":createChat();break;
+case "toggleSidebar":$("sidebar").classList.toggle("open");break;
+case "menu":showDrawer("menu");break;
+case "plus":showDrawer("plus");break;
+case "mic":startMicrophone();break;
+case "closeDrawer":closeDrawer();break;
+case "closePanels":closePanels();break;
+case "send":sendMessage();break;
 
-  case "menu":
-   showDrawer("menu");
-   break;
+case "subscription":
+case "website":
+case "appbuilder":
+case "image":
+case "presentation":
+case "pdf":
+case "document":
+case "video":
+case "live":
+case "profile":
+case "settings":
+openPanel(a);
+if(a==="settings")fillVoiceOptions();
+break;
 
-  case "plus":
-   showDrawer("plus");
-   break;
+case "owner":
+openPanel("owner");
+break;
 
-  case "mic":
-   startMicrophone();
-   break;
+case "builder":
+alert("This feature’s AI engine is not connected yet.");
+break;
 
-  case "closeDrawer":
-   closeDrawer();
-   break;
-
-  case "closePanels":
-   closePanels();
-   break;
-
-  case "send":
-   sendMessage();
-   break;
-
-  case "subscription":
-  case "website":
-  case "appbuilder":
-  case "image":
-  case "presentation":
-  case "pdf":
-  case "document":
-  case "video":
-  case "live":
-  case "profile":
-  case "settings":
-   openPanel(action);
-   break;
-
-  case "owner":
-   alert("Owner Panel requires secure server-side authentication before it can be opened.");
-   break;
-
-  case "builder":
-   alert("This feature's AI engine is not connected yet.");
-   break;
-
-  case "saveSettings":
-   saveSettings();
-   break;
-
-  case "downloadTxt":
-   downloadTxt();
-   break;
-
-  case "choosePdf":
-   $("pdfFile").click();
-   break;
-
-  case "chooseVideo":
-   $("videoFile").click();
-   break;
-
-  case "attachImage":
-   pickFile("image/*");
-   break;
-
-  case "attachVideo":
-   pickFile("video/*");
-   break;
-
-  case "attachFile":
-   pickFile("*/*");
-   break;
- }
+case "saveSettings":saveSettings();break;
+case "downloadTxt":downloadTxt();break;
+case "choosePdf":$("pdfFile").click();break;
+case "chooseVideo":$("videoFile").click();break;
+case "attachImage":pickFile("image/*");break;
+case "attachVideo":pickFile("video/*");break;
+case "attachFile":pickFile("*/*");break;
+case "previewVoice":previewVoice();break;
+case "refreshVoices":fillVoiceOptions();break;
+}
 }
 
-/* BUTTON ACTIONS */
+/* EVENT LISTENERS */
 
 document.addEventListener("click",e=>{
- const button=e.target.closest("button[data-action]");
- if(button)handleAction(button.dataset.action);
+const b=e.target.closest("button[data-action]");
+if(b)handleAction(b.dataset.action);
 });
-
-/* ENTER TO SEND */
 
 $("prompt").addEventListener("keydown",e=>{
- if(e.key==="Enter"&&!e.shiftKey){
-  e.preventDefault();
-  sendMessage();
- }
+if(e.key==="Enter"&&!e.shiftKey){
+e.preventDefault();
+sendMessage();
+}
 });
-
-/* CLOSE DRAWER */
 
 overlay.addEventListener("click",e=>{
- if(e.target===overlay)closeDrawer();
+if(e.target===overlay)closeDrawer();
 });
-
-/* PDF FILE */
 
 $("pdfFile").addEventListener("change",function(){
- if(this.files[0]){
-  $("pdfStatus").textContent="Selected: "+this.files[0].name;
- }
+if(this.files[0]){
+$("pdfStatus").textContent="Selected: "+this.files[0].name;
+}
 });
-
-/* VIDEO PREVIEW */
 
 $("videoFile").addEventListener("change",function(){
- const file=this.files[0];
- if(!file)return;
+const f=this.files[0];
+if(!f)return;
 
- $("videoStatus").textContent="Selected: "+file.name;
+$("videoStatus").textContent="Selected: "+f.name;
 
- const video=$("videoPreview");
- if(video.src)URL.revokeObjectURL(video.src);
+const v=$("videoPreview");
 
- video.src=URL.createObjectURL(file);
- video.style.display="block";
+if(v.src)URL.revokeObjectURL(v.src);
+
+v.src=URL.createObjectURL(f);
+v.style.display="block";
 });
 
-/* INITIALIZE */
+$("voiceRate").addEventListener("input",e=>{
+$("rateValue").textContent=Number(e.target.value).toFixed(2)+"×";
+});
+
+$("voicePitch").addEventListener("input",e=>{
+$("pitchValue").textContent=Number(e.target.value).toFixed(2);
+});
+
+if("speechSynthesis"in window){
+fillVoiceOptions();
+speechSynthesis.onvoiceschanged=fillVoiceOptions;
+}
 
 loadSettings();
 loadHistory();
+fillVoiceOptions();
 
 })();
 </script>
